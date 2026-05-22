@@ -8,6 +8,9 @@
 #include "CommandLines.h"
 #include "ketopt.h"
 #include "kseq.h"
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <string.h>
 
 KSEQ_INIT(gzFile, gzread)
 
@@ -862,6 +865,29 @@ int64_t inter_gsize(char *argv)
     return s;
 }
 
+void create_out_dir(const char *prefix) {
+    if (!prefix) return;
+    char *path = strdup(prefix);
+    char *p = strrchr(path, '/');
+    
+    if (!p) { 
+        free(path); 
+        return; 
+    }
+    
+    *p = '\0'; 
+
+    for (p = path + 1; *p; p++) {
+        if (*p == '/') {
+            *p = '\0';
+            mkdir(path, 0777);
+            *p = '/';
+        }
+    }
+    mkdir(path, 0777); 
+    free(path);
+}
+
 int CommandLine_process(int argc, char *argv[], hifiasm_opt_t* asm_opt)
 {
     ketopt_t opt = KETOPT_INIT;
@@ -1044,5 +1070,12 @@ int CommandLine_process(int argc, char *argv[], hifiasm_opt_t* asm_opt)
         asm_opt->rl_cut = -1; asm_opt->sc_cut = 1;
     }
 
-    return check_option(asm_opt);
+    int is_valid = check_option(asm_opt);
+    
+    // Only create the directory if all command-line arguments are valid
+    if (is_valid) {
+        create_out_dir(asm_opt->output_file_name);
+    }
+    
+    return is_valid;
 }
